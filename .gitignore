@@ -43,5 +43,10 @@ yarn-error.*
 # tool-generated or temporary files
 artifacts/
 .firebase/
+.appdata/
+.expo-home/
+.npm-cache/
 y/
 ts_errors.txt
+.idea/
+

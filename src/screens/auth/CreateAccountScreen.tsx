@@ -5,7 +5,7 @@ import { theme } from '../../theme/theme';
 import { authService } from '../../services/dataService';
 import { RentifyButton } from '../../components/ui/RentifyButton';
 import { TonalCard } from '../../components/ui/TonalCard';
-import { AUTH_REDIRECT_URL } from '../../utils/supabase';
+import { AUTH_REDIRECT_URL, SUPABASE_CONFIG_SOURCE, SUPABASE_HOST } from '../../utils/supabase';
 
 type CreateAccountScreenProps = {
   navigation?: any;
@@ -23,6 +23,10 @@ const withTimeout = async <T,>(promise: Promise<T>, timeoutMs = 12000) => {
 
 const getAuthErrorMessage = (error: any) => {
   if (!error) return 'Unable to create the account right now.';
+  const message = String(error?.message || '').toLowerCase();
+  if (message.includes('network request failed') || message.includes('fetch failed') || message.includes('timed out') || message.includes('name does not exist')) {
+    return `Unable to reach backend (${SUPABASE_HOST}). Check internet and verify EXPO_PUBLIC_SUPABASE_URL points to an active Supabase project. Current source: ${SUPABASE_CONFIG_SOURCE}.`;
+  }
   if (error.code === 'over_email_send_rate_limit') return 'Too many confirmation emails were requested. Wait a few minutes and try again.';
   if (error.code === 'user_already_exists') return 'An account already exists for this email. Please sign in instead.';
   return error.message || 'Unable to create the account right now.';

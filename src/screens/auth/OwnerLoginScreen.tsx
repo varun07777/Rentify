@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, SafeAreaView, KeyboardAvoidingView, Platform, Alert, ScrollView } from 'react-native';
 import { theme } from '../../theme/theme';
 import { authService } from '../../services/dataService';
-import { AUTH_REDIRECT_URL } from '../../utils/supabase';
+import { AUTH_REDIRECT_URL, SUPABASE_CONFIG_SOURCE, SUPABASE_HOST } from '../../utils/supabase';
 
 const demoEmail = 'admin@rentify.com';
 const demoPassword = 'password123';
@@ -16,6 +16,11 @@ type OwnerLoginScreenProps = {
 
 const getAuthErrorMessage = (error: any) => {
   if (!error) return 'Unable to authenticate right now. Please try again.';
+  const message = String(error?.message || '').toLowerCase();
+
+  if (message.includes('network request failed') || message.includes('fetch failed') || message.includes('timed out') || message.includes('name does not exist')) {
+    return `Unable to reach backend (${SUPABASE_HOST}). Check internet and verify EXPO_PUBLIC_SUPABASE_URL points to an active Supabase project. Current source: ${SUPABASE_CONFIG_SOURCE}.`;
+  }
 
   if (error.code === 'email_not_confirmed') {
     return 'Your email is not confirmed. Open your inbox and confirm the account, then try again.';
@@ -81,7 +86,6 @@ export const OwnerLoginScreen = ({ navigation, route, onAuthenticated, onDemoLog
 
   const handleLogin = async () => {
     const normalizedEmail = email.trim().toLowerCase();
-    console.log('Attempting login for:', normalizedEmail);
 
     if (!normalizedEmail || !password) {
       Alert.alert('Missing Fields', 'Please enter both email and password.');
@@ -97,8 +101,6 @@ export const OwnerLoginScreen = ({ navigation, route, onAuthenticated, onDemoLog
       }
 
       const { data, error } = await withTimeout(authService.signIn(normalizedEmail, password));
-      console.log('Login response data:', data);
-      console.log('Login response error:', error);
 
       if (error) {
         Alert.alert('Login Failed', getAuthErrorMessage(error));
@@ -112,7 +114,6 @@ export const OwnerLoginScreen = ({ navigation, route, onAuthenticated, onDemoLog
 
       onAuthenticated?.(data.session);
     } catch (error: any) {
-      console.error('Login catch error:', error);
       Alert.alert('Connection Error', getAuthErrorMessage(error));
     } finally {
       setLoading(false);
@@ -137,11 +138,6 @@ export const OwnerLoginScreen = ({ navigation, route, onAuthenticated, onDemoLog
 
           <View style={styles.quoteContainer}>
              <Text style={styles.welcomeText}>Welcome to your estate dashboard.</Text>
-             <Text style={styles.quoteText}>
-               "Rentify has transformed how we manage our luxury estates. It's no longer just management; it's high-end hospitality at scale."
-             </Text>
-             <Text style={styles.quoteAuthor}>Julian Thorne</Text>
-             <Text style={styles.quoteRole}>Estate Director, London</Text>
           </View>
 
           <View style={styles.formContainer}>

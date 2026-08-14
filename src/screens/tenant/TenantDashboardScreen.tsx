@@ -100,12 +100,15 @@ export default function TenantDashboardScreen({ activeTenant }: { activeTenant?:
         </View>
 
         {latestNotice && (
-          <TouchableOpacity style={styles.noticeBar} onPress={() => navigation.navigate('TenantNoticeBoard')}>
+          <TouchableOpacity
+            style={styles.noticeBar}
+            onPress={() => Alert.alert(latestNotice.title || 'Notice', latestNotice.body || 'Open notices for more details.')}
+          >
             <View style={styles.noticeIcon}>
-              <Ionicons name="megaphone" size={18} color="#4f46e5" />
+              <Ionicons name={latestNotice.category === 'Food' ? 'restaurant' : 'megaphone'} size={18} color="#4f46e5" />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.noticeLabel}>LATEST NOTICE</Text>
+              <Text style={styles.noticeLabel}>{latestNotice.category === 'Food' ? 'FOOD NOTIFICATION' : 'LATEST NOTICE'}</Text>
               <Text style={styles.noticeTitle} numberOfLines={1}>{latestNotice.title}</Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color="#cbd5e1" />

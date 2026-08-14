@@ -39,7 +39,6 @@ export default function TenantRegistrationScreen() {
         if (error) throw error;
         setConnectionStatus('ok');
       } catch (e) {
-        console.error('Supabase connectivity check failed:', e);
         setConnectionStatus('failed');
       }
     };
@@ -104,7 +103,6 @@ export default function TenantRegistrationScreen() {
       const { data: urlData } = supabase.storage.from('tenant-docs').getPublicUrl(path);
       return urlData.publicUrl;
     } catch (err: any) {
-      console.error('Upload Error 상세:', err);
       throw new Error(`Upload Failed: ${err.message}`);
     }
   };
@@ -172,7 +170,6 @@ export default function TenantRegistrationScreen() {
         [{ text: 'Return to Login', onPress: () => navigation.navigate('TenantAccount') }]
       );
     } catch (e: any) {
-      console.error('Registration full error:', e);
       const message = e?.message || 'A network error occurred while submitting. Please check your connection and try again.';
       Alert.alert('Registration Failed', message);
     } finally {

@@ -3,8 +3,14 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert,
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { theme } from '../../theme/theme';
-import { propertyService, mealService } from '../../services/dataService';
+import { propertyService, mealService, noticeService } from '../../services/dataService';
 import { LinearGradient } from 'expo-linear-gradient';
+
+const mealLabels = {
+  breakfast: 'Breakfast',
+  lunch: 'Lunch',
+  dinner: 'Dinner',
+} as const;
 
 export const OwnerMealManagementScreen = () => {
   const navigation = useNavigation<any>();
@@ -66,16 +72,36 @@ export const OwnerMealManagementScreen = () => {
 
   const handleUpdateMeal = async (type: 'breakfast' | 'lunch' | 'dinner') => {
     if (!property) return;
+    const mealName = menu[type as keyof typeof menu].trim();
+    const mealTime = menu[`${type}_time` as keyof typeof menu].trim();
+
+    if (!mealName) {
+      Alert.alert('Missing Menu', `Please enter the ${mealLabels[type].toLowerCase()} menu before notifying residents.`);
+      return;
+    }
+
     try {
       setUpdating(type);
       await mealService.updateDailyMenu({
         property_id: property.id,
         date: today,
-        [type]: menu[type as keyof typeof menu],
-        [`${type}_time`]: menu[`${type}_time` as keyof typeof menu],
+        [type]: mealName,
+        [`${type}_time`]: mealTime,
       });
-      if (typeof window !== 'undefined') window.alert(`${type.toUpperCase()} menu updated!`);
-      else Alert.alert('Success', `${type} menu updated!`);
+
+      await noticeService.create({
+        property_id: property.id,
+        title: `${mealLabels[type]} menu is ready`,
+        body: `${mealLabels[type]} for ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}: ${mealName}${mealTime ? `\nTime: ${mealTime}` : ''}`,
+        category: 'Food',
+        priority: 'normal',
+        pinned: true,
+      });
+
+      Alert.alert(
+        'Food Notification Sent',
+        `${mealLabels[type]} menu was saved and sent to all tenants. It is also visible on the owner notice board.`
+      );
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to update');
     } finally {
@@ -89,7 +115,21 @@ export const OwnerMealManagementScreen = () => {
       'Notify tenants who haven\'t voted yet?',
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Send', onPress: () => Alert.alert('Sent', 'Reminders sent!') }
+        {
+          text: 'Send',
+          onPress: async () => {
+            if (!property) return;
+            await noticeService.create({
+              property_id: property.id,
+              title: 'Meal vote reminder',
+              body: 'Please open Food & Mess and confirm whether you will eat today.',
+              category: 'Food',
+              priority: 'high',
+              pinned: true,
+            });
+            Alert.alert('Reminder Sent', 'Meal vote reminder sent to all tenants and added to owner notices.');
+          },
+        }
       ]
     );
   };

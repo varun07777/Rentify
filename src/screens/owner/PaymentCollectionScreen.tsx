@@ -19,7 +19,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { theme } from '../../theme/theme';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { paymentService } from '../../services/dataService';
 import { requirePrimaryPropertyId } from '../../services/ownerProperty';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -103,6 +103,7 @@ export const PaymentCollectionScreen = () => {
           try {
             await paymentService.markPaid(payment.id, 'UPI');
             fetchPayments();
+            Alert.alert('Payment Updated', `${payment.tenants?.name || 'Tenant'} is marked as paid.`);
           } catch (err: any) {
             Alert.alert('Error', err.message);
           }
@@ -146,8 +147,10 @@ export const PaymentCollectionScreen = () => {
     
     if (phone) {
       Linking.openURL(`whatsapp://send?phone=91${phone}&text=${encodeURIComponent(text)}`);
+      Alert.alert('Reminder Ready', 'WhatsApp opened with the rent reminder.');
     } else {
       Share.share({ message: text });
+      Alert.alert('Reminder Ready', 'The rent reminder is ready to share.');
     }
   };
 

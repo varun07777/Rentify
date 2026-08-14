@@ -72,6 +72,7 @@ export default function TenantMealScreen({ activeTenant }: any) {
         date: today,
       });
       setResponses(prev => ({ ...prev, [mealType]: response }));
+      Alert.alert('Response Saved', `Your ${mealType} response has been sent.`);
     } catch (err: any) {
       Alert.alert('Voting Error', err.message || 'Could not save your response.');
     } finally {

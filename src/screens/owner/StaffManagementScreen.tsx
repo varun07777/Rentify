@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { theme } from '../../theme/theme';
 import { TonalCard } from '../../components/ui/TonalCard';
 import { StatusBadge, StatusType } from '../../components/ui/StatusBadge';
@@ -97,6 +97,7 @@ export const StaffManagementScreen = () => {
     try {
       await staffService.update(member.id, { status });
       setMessage(`${member.name} updated to ${status.replace('_', ' ')}.`);
+      Alert.alert('Worker Updated', `${member.name} is now ${status.replace('_', ' ')}.`);
       fetchStaff();
     } catch (error: any) {
       setMessage(error.message || 'Could not update worker duty status.');

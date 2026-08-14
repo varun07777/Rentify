@@ -80,6 +80,7 @@ export const MaintenanceComplaintsScreen = () => {
     try {
       await complaintService.updateStatus(complaint.id, nextStatus);
       fetchComplaints();
+      Alert.alert('Status Updated', `Ticket moved to ${mapComplaintStatus(nextStatus).label}.`);
     } catch (error: any) {
       Alert.alert('Error', error.message);
     }

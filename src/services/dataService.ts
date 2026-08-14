@@ -1,4 +1,42 @@
 import { supabase } from '../utils/supabase';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const DEMO_PROPERTY_ID = 'demo-property';
+const DEMO_TENANTS_KEY = 'rentify_demo_tenants';
+const DEMO_NOTICES_KEY = 'rentify_demo_notices';
+const DEMO_DAILY_MENUS_KEY = 'rentify_demo_daily_menus';
+const DEMO_MEAL_RESPONSES_KEY = 'rentify_demo_meal_responses';
+const DEMO_PROPERTY = {
+  id: DEMO_PROPERTY_ID,
+  name: 'Demo Estate',
+  invite_code: 'DEMO-0001',
+  total_capacity: 20,
+  total_rooms: 10,
+  room_label_prefix: 'R',
+  max_occupancy_per_room: 2,
+  property_config: {},
+  status: 'active',
+};
+
+const isDemoProperty = (propertyId?: string) => propertyId === DEMO_PROPERTY_ID;
+
+const getDemoTenants = async (): Promise<any[]> => {
+  const raw = await AsyncStorage.getItem(DEMO_TENANTS_KEY);
+  return raw ? JSON.parse(raw) : [];
+};
+
+const saveDemoTenants = async (tenants: any[]) => {
+  await AsyncStorage.setItem(DEMO_TENANTS_KEY, JSON.stringify(tenants));
+};
+
+const getStoredList = async (key: string): Promise<any[]> => {
+  const raw = await AsyncStorage.getItem(key);
+  return raw ? JSON.parse(raw) : [];
+};
+
+const saveStoredList = async (key: string, items: any[]) => {
+  await AsyncStorage.setItem(key, JSON.stringify(items));
+};
 
 // ============================================
 // PROPERTIES
@@ -15,7 +53,7 @@ export const propertyService = {
 
   async getMyProperties() {
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return [];
+    if (!user) return [DEMO_PROPERTY];
 
     const { data, error } = await supabase
       .from('properties')
@@ -101,6 +139,10 @@ export const propertyService = {
 // ============================================
 export const tenantService = {
   async getAll(propertyId?: string) {
+    if (isDemoProperty(propertyId)) {
+      return await getDemoTenants();
+    }
+
     let query = supabase.from('tenants').select('*').order('room', { ascending: true });
     if (propertyId) query = query.eq('property_id', propertyId);
     const { data, error } = await query;
@@ -138,6 +180,37 @@ export const tenantService = {
     aadhaar_back_url?: string;
     tenant_photo_url?: string;
   }) {
+    if (isDemoProperty(tenant.property_id)) {
+      const tenants = await getDemoTenants();
+      const existing = tenants.find((item: any) => item.room === tenant.room);
+
+      if (existing?.status === 'occupied' && existing.phone !== tenant.phone) {
+        throw new Error(`Room ${tenant.room} is currently occupied by another tenant.`);
+      }
+
+      const nextTenant = {
+        id: existing?.id || `demo-tenant-${Date.now()}`,
+        ...existing,
+        ...tenant,
+        floor: tenant.floor || 1,
+        rent_amount: tenant.rent_amount || 0,
+        advance_amount: tenant.advance_amount || 0,
+        status: tenant.status || 'occupied',
+        join_date: existing?.join_date || new Date().toISOString().split('T')[0],
+        due_date: existing?.due_date || null,
+        paid: existing?.paid || false,
+        created_at: existing?.created_at || new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+
+      const nextTenants = existing
+        ? tenants.map((item: any) => item.id === existing.id ? nextTenant : item)
+        : [nextTenant, ...tenants];
+
+      await saveDemoTenants(nextTenants);
+      return nextTenant;
+    }
+
     const { data: existing, error: existingError } = await supabase
       .from('tenants')
       .select('id, status, phone')
@@ -185,6 +258,15 @@ export const tenantService = {
   },
 
   async update(id: string, updates: Record<string, any>) {
+    if (id.startsWith('demo-tenant-')) {
+      const tenants = await getDemoTenants();
+      const nextTenants = tenants.map((tenant: any) => (
+        tenant.id === id ? { ...tenant, ...updates, updated_at: new Date().toISOString() } : tenant
+      ));
+      await saveDemoTenants(nextTenants);
+      return nextTenants.find((tenant: any) => tenant.id === id);
+    }
+
     const { data, error } = await supabase
       .from('tenants')
       .update({ ...updates, updated_at: new Date().toISOString() })
@@ -196,6 +278,12 @@ export const tenantService = {
   },
 
   async delete(id: string) {
+    if (id.startsWith('demo-tenant-')) {
+      const tenants = await getDemoTenants();
+      await saveDemoTenants(tenants.filter((tenant: any) => tenant.id !== id));
+      return;
+    }
+
     const { error } = await supabase.from('tenants').delete().eq('id', id);
     if (error) throw error;
   },
@@ -206,6 +294,8 @@ export const tenantService = {
 // ============================================
 export const staffService = {
   async getAll(propertyId?: string) {
+    if (isDemoProperty(propertyId)) return [];
+
     let query = supabase.from('staff').select('*').order('name', { ascending: true });
     if (propertyId) query = query.eq('property_id', propertyId);
     const { data, error } = await query;
@@ -256,6 +346,8 @@ export const staffService = {
 // ============================================
 export const expenseService = {
   async getAll(propertyId?: string) {
+    if (isDemoProperty(propertyId)) return [];
+
     let query = supabase.from('expenses').select('*').order('created_at', { ascending: false });
     if (propertyId) query = query.eq('property_id', propertyId);
     const { data, error } = await query;
@@ -264,6 +356,10 @@ export const expenseService = {
   },
 
   async getSummary(propertyId: string) {
+    if (isDemoProperty(propertyId)) {
+      return { totalExpenses: 0, pendingExpenses: 0 };
+    }
+
     const { data, error } = await supabase
       .from('expenses')
       .select('amount, status, expense_type')
@@ -309,6 +405,8 @@ export const expenseService = {
 // ============================================
 export const paymentService = {
   async getAll(propertyId?: string) {
+    if (isDemoProperty(propertyId)) return [];
+
     let query = supabase
       .from('payments')
       .select('*, tenants(name, room, block, phone, payment_due_day)')
@@ -320,6 +418,10 @@ export const paymentService = {
   },
 
   async getSummary(propertyId: string) {
+    if (isDemoProperty(propertyId)) {
+      return { collected: 0, pending: 0, total: 0 };
+    }
+
     const { data, error } = await supabase
       .from('payments')
       .select('amount, status')
@@ -377,6 +479,8 @@ export const paymentService = {
 // ============================================
 export const complaintService = {
   async getAll(propertyId?: string) {
+    if (isDemoProperty(propertyId)) return [];
+
     let query = supabase
       .from('complaints')
       .select('*, tenants(name, room)')
@@ -425,6 +529,16 @@ export const complaintService = {
 // ============================================
 export const noticeService = {
   async getAll(propertyId?: string) {
+    if (isDemoProperty(propertyId)) {
+      const notices = await getStoredList(DEMO_NOTICES_KEY);
+      return notices
+        .filter((notice: any) => notice.property_id === propertyId)
+        .sort((a: any, b: any) => {
+          if (!!b.pinned !== !!a.pinned) return Number(!!b.pinned) - Number(!!a.pinned);
+          return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+        });
+    }
+
     let query = supabase
       .from('notices')
       .select('*')
@@ -444,6 +558,21 @@ export const noticeService = {
     priority?: string;
     pinned?: boolean;
   }) {
+    if (isDemoProperty(notice.property_id)) {
+      const notices = await getStoredList(DEMO_NOTICES_KEY);
+      const now = new Date().toISOString();
+      const nextNotice = {
+        id: `demo-notice-${Date.now()}`,
+        priority: 'normal',
+        pinned: false,
+        created_at: now,
+        updated_at: now,
+        ...notice,
+      };
+      await saveStoredList(DEMO_NOTICES_KEY, [nextNotice, ...notices]);
+      return nextNotice;
+    }
+
     const { data, error } = await supabase
       .from('notices')
       .insert([notice])
@@ -454,6 +583,15 @@ export const noticeService = {
   },
 
   async update(id: string, updates: Record<string, any>) {
+    if (id.startsWith('demo-notice-')) {
+      const notices = await getStoredList(DEMO_NOTICES_KEY);
+      const nextNotices = notices.map((notice: any) => (
+        notice.id === id ? { ...notice, ...updates, updated_at: new Date().toISOString() } : notice
+      ));
+      await saveStoredList(DEMO_NOTICES_KEY, nextNotices);
+      return nextNotices.find((notice: any) => notice.id === id);
+    }
+
     const { data, error } = await supabase
       .from('notices')
       .update({ ...updates, updated_at: new Date().toISOString() })
@@ -465,11 +603,21 @@ export const noticeService = {
   },
 
   async delete(id: string) {
+    if (id.startsWith('demo-notice-')) {
+      const notices = await getStoredList(DEMO_NOTICES_KEY);
+      await saveStoredList(DEMO_NOTICES_KEY, notices.filter((notice: any) => notice.id !== id));
+      return;
+    }
+
     const { error } = await supabase.from('notices').delete().eq('id', id);
     if (error) throw error;
   },
 
   async togglePin(id: string, pinned: boolean) {
+    if (id.startsWith('demo-notice-')) {
+      return await this.update(id, { pinned });
+    }
+
     const { data, error } = await supabase
       .from('notices')
       .update({ pinned, updated_at: new Date().toISOString() })
@@ -492,6 +640,24 @@ export const mealService = {
     response: 'yes' | 'no';
     date: string;
   }) {
+    if (isDemoProperty(vote.property_id)) {
+      const votes = await getStoredList(DEMO_MEAL_RESPONSES_KEY);
+      const existing = votes.find((item: any) => (
+        item.tenant_id === vote.tenant_id && item.meal_type === vote.meal_type && item.date === vote.date
+      ));
+      const nextVote = {
+        id: existing?.id || `demo-meal-vote-${Date.now()}`,
+        ...existing,
+        ...vote,
+        updated_at: new Date().toISOString(),
+      };
+      const nextVotes = existing
+        ? votes.map((item: any) => item.id === existing.id ? nextVote : item)
+        : [nextVote, ...votes];
+      await saveStoredList(DEMO_MEAL_RESPONSES_KEY, nextVotes);
+      return nextVote;
+    }
+
     // Upsert the vote for this tenant/meal/date
     const { data, error } = await supabase
       .from('meal_responses')
@@ -504,6 +670,11 @@ export const mealService = {
   },
 
   async getTodayVotes(propertyId: string, date: string) {
+    if (isDemoProperty(propertyId)) {
+      const votes = await getStoredList(DEMO_MEAL_RESPONSES_KEY);
+      return votes.filter((vote: any) => vote.property_id === propertyId && vote.date === date);
+    }
+
     const { data, error } = await supabase
       .from('meal_responses')
       .select('meal_type, response')
@@ -515,6 +686,11 @@ export const mealService = {
   },
 
   async getTenantVotesForDate(tenantId: string, date: string) {
+    if (tenantId?.startsWith('demo-tenant-')) {
+      const votes = await getStoredList(DEMO_MEAL_RESPONSES_KEY);
+      return votes.filter((vote: any) => vote.tenant_id === tenantId && vote.date === date);
+    }
+
     const { data, error } = await supabase
       .from('meal_responses')
       .select('*')
@@ -526,6 +702,11 @@ export const mealService = {
   },
 
   async getDailyMenu(propertyId: string, date: string) {
+    if (isDemoProperty(propertyId)) {
+      const menus = await getStoredList(DEMO_DAILY_MENUS_KEY);
+      return menus.find((menu: any) => menu.property_id === propertyId && menu.date === date) || null;
+    }
+
     const { data, error } = await supabase
       .from('daily_menus')
       .select('*')
@@ -547,6 +728,22 @@ export const mealService = {
     lunch_time?: string;
     dinner_time?: string;
   }) {
+    if (isDemoProperty(menu.property_id)) {
+      const menus = await getStoredList(DEMO_DAILY_MENUS_KEY);
+      const existing = menus.find((item: any) => item.property_id === menu.property_id && item.date === menu.date);
+      const nextMenu = {
+        id: existing?.id || `demo-daily-menu-${Date.now()}`,
+        ...existing,
+        ...menu,
+        updated_at: new Date().toISOString(),
+      };
+      const nextMenus = existing
+        ? menus.map((item: any) => item.id === existing.id ? nextMenu : item)
+        : [nextMenu, ...menus];
+      await saveStoredList(DEMO_DAILY_MENUS_KEY, nextMenus);
+      return nextMenu;
+    }
+
     const { data, error } = await supabase
       .from('daily_menus')
       .upsert([menu], { onConflict: 'property_id,date' })

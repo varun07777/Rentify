@@ -6,10 +6,11 @@ import { useNavigation } from '@react-navigation/native';
 import { noticeService } from '../../services/dataService';
 import { requirePrimaryPropertyId } from '../../services/ownerProperty';
 
-const categories = ['All', 'Maintenance', 'Finance', 'Event', 'Infrastructure', 'Policy'];
+const categories = ['All', 'Food', 'Maintenance', 'Finance', 'Event', 'Infrastructure', 'Policy'];
 
 const getCategoryIcon = (cat: string) => {
   switch (cat) {
+    case 'Food': return 'restaurant-outline';
     case 'Maintenance': return 'construct-outline';
     case 'Finance': return 'wallet-outline';
     case 'Event': return 'megaphone-outline';
@@ -60,6 +61,7 @@ export const NoticesScreen = () => {
         try {
           await noticeService.delete(id);
           setNotices(n => n.filter(item => item.id !== id));
+          Alert.alert('Notice Deleted', 'The announcement has been removed.');
         } catch (e: any) { Alert.alert('Error', e.message); }
       }}
     ]);
@@ -68,6 +70,7 @@ export const NoticesScreen = () => {
   const handleShare = async (notice: any) => {
     try {
       await Share.share({ message: `${notice.title}\n\n${notice.body}` });
+      Alert.alert('Share Ready', 'The announcement has been sent to the share sheet.');
     } catch (e) {}
   };
 

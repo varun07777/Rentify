@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, useWindowDimensions, TextInput, Alert } from 'react-native';
 import { theme } from '../../theme/theme';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { propertyService, tenantService } from '../../services/dataService';
 import { TonalCard } from '../../components/ui/TonalCard';
 import { StatusBadge } from '../../components/ui/StatusBadge';
@@ -48,6 +48,20 @@ const getStatusMeta = (status: 'empty' | 'partial' | 'full') => {
         hint: 'Ready for move-in',
       };
   }
+};
+
+const normalizeRoomLabel = (value?: string) => String(value || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+
+const roomLabelsMatch = (tenantRoom: string, roomLabel: string, prefix: string) => {
+  const tenantLabel = normalizeRoomLabel(tenantRoom);
+  const generatedLabel = normalizeRoomLabel(roomLabel);
+  const generatedWithoutPrefix = normalizeRoomLabel(
+    prefix && roomLabel.toLowerCase().startsWith(prefix.toLowerCase())
+      ? roomLabel.slice(prefix.length)
+      : roomLabel
+  );
+
+  return tenantLabel === generatedLabel || tenantLabel === generatedWithoutPrefix;
 };
 
 export const RoomOverviewScreen = () => {
@@ -102,7 +116,7 @@ export const RoomOverviewScreen = () => {
             const roomId = `sharing_${option.key}_${i}`;
             const defaultLabel = customRooms[i] || `${prefix}${roomCounter++}`;
             const roomLabel = roomNames[roomId] || defaultLabel;
-            const roomTenants = occupiedTenants.filter((tenant) => tenant.room === roomLabel);
+            const roomTenants = occupiedTenants.filter((tenant) => roomLabelsMatch(tenant.room, roomLabel, prefix));
             const occupancy = roomTenants.length;
 
             let status: 'empty' | 'partial' | 'full' = 'empty';
@@ -126,7 +140,7 @@ export const RoomOverviewScreen = () => {
           const roomId = `std_${i}`;
           const defaultLabel = `${prefix}${i}`;
           const roomLabel = roomNames[roomId] || defaultLabel;
-          const roomTenants = occupiedTenants.filter((tenant) => tenant.room === roomLabel);
+          const roomTenants = occupiedTenants.filter((tenant) => roomLabelsMatch(tenant.room, roomLabel, prefix));
           const occupancy = roomTenants.length;
 
           let status: 'empty' | 'partial' | 'full' = 'empty';
@@ -155,9 +169,11 @@ export const RoomOverviewScreen = () => {
     }
   }, []);
 
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+  useFocusEffect(
+    useCallback(() => {
+      fetchData();
+    }, [fetchData])
+  );
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -222,6 +238,7 @@ export const RoomOverviewScreen = () => {
       await Promise.all(updatePromises);
       setIsEditing(false);
       fetchData();
+      Alert.alert('Rooms Updated', 'Room names and assigned tenants have been saved.');
     } catch (err) {
       console.log('Error saving room names:', err);
       Alert.alert('Error', 'Failed to save room names.');

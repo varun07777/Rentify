@@ -39,6 +39,11 @@ const parseUrlParams = (url: string) => {
   return new URLSearchParams(queryPart);
 };
 
+const isNetworkIssue = (error: any) => {
+  const msg = String(error?.message || '').toLowerCase();
+  return msg.includes('network request failed') || msg.includes('fetch failed') || msg.includes('timed out');
+};
+
 export const AppNavigator = () => {
   const [session, setSession] = useState<any>(null);
   const [demoSession, setDemoSession] = useState(false);
@@ -70,6 +75,7 @@ export const AppNavigator = () => {
           await supabase.auth.exchangeCodeForSession(authCode);
         }
       } catch (err: any) {
+        if (isNetworkIssue(err)) return;
         setErrorInfo(`URL Error: ${err.message}`);
       }
     };
@@ -87,6 +93,13 @@ export const AppNavigator = () => {
           setAuthLoading(false);
         }
       } catch (err: any) {
+        if (isNetworkIssue(err)) {
+          if (mounted) {
+            setSession(null);
+            setAuthLoading(false);
+          }
+          return;
+        }
         setErrorInfo(`Boot Error: ${err.message}\n${err.stack || ''}`);
         setAuthLoading(false);
       }

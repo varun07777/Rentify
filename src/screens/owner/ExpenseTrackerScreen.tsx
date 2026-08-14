@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { theme } from '../../theme/theme';
 import { TonalCard } from '../../components/ui/TonalCard';
 import { RentifyButton } from '../../components/ui/RentifyButton';
@@ -81,6 +81,7 @@ export const ExpenseTrackerScreen = () => {
       setAmount('');
       setDescription('');
       setMessage('Expense recorded successfully.');
+      Alert.alert('Expense Recorded', 'The expense has been added to the ledger.');
       fetchExpenses();
     } catch (err: any) {
       setMessage(err.message || 'Could not record the expense.');

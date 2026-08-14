@@ -5,6 +5,20 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { propertyService, tenantService } from '../../services/dataService';
 import { theme } from '../../theme/theme';
 
+const normalizeRoomLabel = (value?: string) => String(value || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+
+const roomLabelsMatch = (candidate: string, validRoom: string, prefix: string) => {
+  const candidateLabel = normalizeRoomLabel(candidate);
+  const validLabel = normalizeRoomLabel(validRoom);
+  const validWithoutPrefix = normalizeRoomLabel(
+    prefix && validRoom.toLowerCase().startsWith(prefix.toLowerCase())
+      ? validRoom.slice(prefix.length)
+      : validRoom
+  );
+
+  return candidateLabel === validLabel || candidateLabel === validWithoutPrefix;
+};
+
 export const AddTenantScreen = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
@@ -21,6 +35,7 @@ export const AddTenantScreen = () => {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [propertyId, setPropertyId] = useState<string | null>(null);
+  const [roomPrefix, setRoomPrefix] = useState('');
   const [validRooms, setValidRooms] = useState<string[]>([]);
   const [roomCapacities, setRoomCapacities] = useState<Record<string, number>>({});
 
@@ -35,6 +50,7 @@ export const AddTenantScreen = () => {
           const sharingMix = config.sharingMix || null;
           const totalRoomsCount = prop.total_rooms || 0;
           const prefix = prop.room_label_prefix || '';
+          setRoomPrefix(prefix);
           const labels: string[] = [];
           const capacities: Record<string, number> = {};
 
@@ -73,8 +89,10 @@ export const AddTenantScreen = () => {
       return;
     }
 
-    if (validRooms.length > 0 && !validRooms.includes(room.trim())) {
-      Alert.alert('Invalid Room', `Room "${room.trim()}" does not exist in this property.`);
+    const matchingRoom = validRooms.find((validRoom) => roomLabelsMatch(room, validRoom, roomPrefix));
+
+    if (validRooms.length > 0 && !matchingRoom) {
+      Alert.alert('Invalid Room', `Room "${room.trim()}" does not exist in this property. Use a room between ${validRooms[0]} and ${validRooms[validRooms.length - 1]}.`);
       return;
     }
 
@@ -83,11 +101,13 @@ export const AddTenantScreen = () => {
       const dueDay = parseInt(paymentDueDay, 10);
       await tenantService.create({
         property_id: propertyId, name: name.trim(), phone: phone.trim(), email: email.trim().toLowerCase(),
-        room: room.trim(), block: block.trim(), rent_amount: Number(rent) || 0,
+        room: (matchingRoom || room).trim(), block: block.trim(), rent_amount: Number(rent) || 0,
         advance_amount: Number(advance) || 0, payment_due_day: dueDay, status: 'occupied',
       });
       setSaved(true);
-      setTimeout(() => navigation.goBack(), 1000);
+      Alert.alert('Tenant Added', `${name.trim()} has been assigned to room ${(matchingRoom || room).trim()}.`, [
+        { text: 'Done', onPress: () => navigation.goBack() },
+      ]);
     } catch (error: any) {
       Alert.alert('Error', error.message || 'Could not add tenant');
     } finally {
